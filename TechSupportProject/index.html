@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>یاری شکاندنی خشتەکان</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=IBM+Plex+Sans+Arabic:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:      #04060f;
+  --c1:      #00f5ff;
+  --c2:      #ff006e;
+  --c3:      #ffbe0b;
+  --c4:      #06d6a0;
+  --glow1:   rgba(0,245,255,0.35);
+  --glow2:   rgba(255,0,110,0.35);
+}
+*{ margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ئارەیشتی گرید */
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+body::after {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    radial-gradient(ellipse 60% 40% at 15% 20%, rgba(0,245,255,0.06) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 35% at 85% 80%, rgba(255,0,110,0.06) 0%, transparent 60%);
+  pointer-events:none;
+  z-index:0;
+}
+
+.game-wrapper {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+/* سەرپەڕێ */
+.game-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--c1);
+  text-shadow: 0 0 20px var(--c1), 0 0 40px rgba(0,245,255,0.3);
+  letter-spacing: 0.12em;
+  animation: titlePulse 3s ease infinite;
+}
+@keyframes titlePulse {
+  0%,100%{ text-shadow: 0 0 20px var(--c1), 0 0 40px rgba(0,245,255,0.3); }
+  50%{ text-shadow: 0 0 30px var(--c1), 0 0 60px rgba(0,245,255,0.5), 0 0 80px rgba(0,245,255,0.2); }
+}
+
+/* HUD — خاڵ و ژیان */
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 480px;
+  padding: 8px 16px;
+  background: rgba(0,245,255,0.04);
+  border: 1px solid rgba(0,245,255,0.15);
+  border-radius: 10px;
+}
+.hud-item { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.hud-label { font-size:0.65rem; color:rgba(0,245,255,0.5); letter-spacing:0.1em; font-family:'Orbitron',monospace; }
+.hud-val { font-size:1.1rem; font-weight:700; color:var(--c1); font-family:'Orbitron',monospace; text-shadow:0 0 10px var(--c1); }
+.hud-val.lives { color:var(--c2); text-shadow:0 0 10px var(--c2); }
+.hud-val.level { color:var(--c3); text-shadow:0 0 10px var(--c3); }
+
+/* کانڤاس */
+#gameCanvas {
+  border: 1px solid rgba(0,245,255,0.2);
+  border-radius: 12px;
+  display: block;
+  box-shadow:
+    0 0 0 1px rgba(0,245,255,0.05),
+    0 0 40px rgba(0,245,255,0.08),
+    0 0 80px rgba(0,245,255,0.04),
+    inset 0 0 60px rgba(0,0,0,0.6);
+  cursor: none;
+}
+
+/* ریپ سکرین */
+.overlay {
+  position:absolute;
+  top:0; left:0; right:0; bottom:0;
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:16px;
+  background: rgba(4,6,15,0.92);
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+  z-index: 10;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+
+.overlay-icon { font-size:3.5rem; animation: bounce 1s ease infinite; }
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+
+.overlay-title {
+  font-family:'Orbitron',monospace;
+  font-size:1.6rem; font-weight:900;
+  letter-spacing:0.1em;
+}
+.overlay-title.win  { color:var(--c4); text-shadow:0 0 20px var(--c4); }
+.overlay-title.lose { color:var(--c2); text-shadow:0 0 20px var(--c2); }
+.overlay-title.start{ color:var(--c1); text-shadow:0 0 20px var(--c1); }
+
+.overlay-sub {
+  font-size:0.95rem; color:rgba(255,255,255,0.5);
+  font-family:'IBM Plex Sans Arabic',sans-serif;
+}
+
+.overlay-score {
+  font-family:'Orbitron',monospace;
+  font-size:1rem; color:var(--c3);
+  text-shadow:0 0 12px var(--c3);
+}
+
+.btn-play {
+  margin-top:8px;
+  padding: 12px 32px;
+  background: transparent;
+  border: 1.5px solid var(--c1);
+  border-radius: 8px;
+  color: var(--c1);
+  font-family:'Orbitron',monospace;
+  font-size:0.9rem; font-weight:700;
+  letter-spacing:0.1em;
+  cursor:pointer;
+  transition:all 0.2s;
+  box-shadow: 0 0 16px rgba(0,245,255,0.2);
+}
+.btn-play:hover {
+  background: rgba(0,245,255,0.1);
+  box-shadow: 0 0 28px rgba(0,245,255,0.4);
+  transform: translateY(-2px);
+}
+
+.instructions {
+  color: rgba(0,245,255,0.35);
+  font-size:0.78rem;
+  letter-spacing:0.05em;
+  margin-top:4px;
+}
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <div class="game-title">BRICK BREAKER</div>
+
+  <div class="hud">
+    <div class="hud-item">
+      <div class="hud-label">SCORE</div>
+      <div class="hud-val" id="hudScore">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">LEVEL</div>
+      <div class="hud-val level" id="hudLevel">1</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">LIVES</div>
+      <div class="hud-val lives" id="hudLives">♥ ♥ ♥</div>
+    </div>
+  </div>
+
+  <div style="position:relative;">
+    <canvas id="gameCanvas" width="480" height="340"></canvas>
+
+    <!-- سکرینی دەستپێکردن -->
+    <div class="overlay" id="startScreen">
+      <div class="overlay-icon">🎮</div>
+      <div class="overlay-title start">یاری شکاندن</div>
+      <div class="overlay-sub">ماوسەکەت بجوڵێنە بۆ کۆنترۆڵکردنی پادڵ</div>
+      <button class="btn-play" onclick="startGame()">▶ دەستپێبکە</button>
+    </div>
+
+    <!-- سکرینی دۆڕان -->
+    <div class="overlay" id="loseScreen" style="display:none;">
+      <div class="overlay-icon">💔</div>
+      <div class="overlay-title lose">دۆڕایت!</div>
+      <div class="overlay-score" id="finalScore"></div>
+      <button class="btn-play" onclick="resetGame()">↺ دووبارە</button>
+    </div>
+
+    <!-- سکرینی بردن -->
+    <div class="overlay" id="winScreen" style="display:none;">
+      <div class="overlay-icon">🏆</div>
+      <div class="overlay-title win">بردیت!</div>
+      <div class="overlay-score" id="winScore"></div>
+      <button class="btn-play" onclick="nextLevel()">► ئاستی داهاتوو</button>
+    </div>
+  </div>
+
+  <div class="instructions">🖱️ ماوسەکەت بجوڵێنە بۆ کۆنترۆڵکردنی پادڵ</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+
+// ===== گۆڕاوەکانی سەرەکی =====
+let score = 0;
+let lives = 3;
+let level = 1;
+let gameRunning = false;
+let animId = null;
+
+// ===== تۆپ =====
+let ball = { x:0, y:0, dx:0, dy:0, radius:8 };
+
+// ===== پادڵ =====
+let paddle = { x:0, width:80, height:10, y: canvas.height - 20 };
+
+// ===== کەرتە =====
+let mouseX = canvas.width / 2;
+canvas.addEventListener('mousemove', function(e){
+  let rect = canvas.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+});
+
+// ===== خشتەکان =====
+const ROWS = 4, COLS = 7;
+const BW = 54, BH = 18, BPAD = 6, BOFFX = 18, BOFFY = 28;
+let bricks = [];
+
+// ڕەنگەکانی خشتەکان — هەر ڕیزێک ڕەنگی خۆی هەیە
+const rowColors = [
+  { fill:'#ff006e', glow:'rgba(255,0,110,0.6)'  },
+  { fill:'#ffbe0b', glow:'rgba(255,190,11,0.6)' },
+  { fill:'#00f5ff', glow:'rgba(0,245,255,0.6)'  },
+  { fill:'#06d6a0', glow:'rgba(6,214,160,0.6)'  },
+];
+
+function initBricks() {
+  bricks = [];
+  for (let c = 0; c < COLS; c++) {
+    bricks[c] = [];
+    for (let r = 0; r < ROWS; r++) {
+      // هەر خشتەیەک ژمارەی خاڵ و ڕەنگی خۆی هەیە
+      // if/else بۆ دیاریکردنی خاڵی هەر ڕیزێک
+      let pts;
+      if      (r === 0) { pts = 40; }   // ڕیزی سەرەوە — خاڵی زۆر
+      else if (r === 1) { pts = 30; }   // ڕیزی دووەم
+      else if (r === 2) { pts = 20; }   // ڕیزی سێیەم
+      else              { pts = 10; }   // ڕیزی خوارەوە
+
+      bricks[c][r] = {
+        x: 0, y: 0,
+        status: 1,
+        color: rowColors[r].fill,
+        glow:  rowColors[r].glow,
+        pts:   pts,
+        hit:   0   // بۆ ئانیمەیشنی کاتی دان
+      };
+    }
+  }
+}
+
+function resetBall() {
+  ball.x  = canvas.width / 2;
+  ball.y  = canvas.height - 60;
+  // if/else بۆ زیادکردنی خێرایی بەپێی ئاست
+  let speed;
+  if      (level === 1) { speed = 3.5; }
+  else if (level === 2) { speed = 4.5; }
+  else if (level === 3) { speed = 5.5; }
+  else                  { speed = 6.5; }
+
+  ball.dx = speed * (Math.random() > 0.5 ? 1 : -1);
+  ball.dy = -speed;
+  paddle.x = canvas.width / 2 - paddle.width / 2;
+}
+
+// ===== پارتیکل =====
+let particles = [];
+function spawnParticles(x, y, color) {
+  for (let i = 0; i < 12; i++) {
+    let angle = (Math.PI * 2 / 12) * i;
+    let speed = 2 + Math.random() * 3;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      color,
+      r: 2 + Math.random() * 2
+    });
+  }
+}
+
+function updateParticles() {
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x    += p.vx;
+    p.y    += p.vy;
+    p.vy   += 0.08;
+    p.life -= 0.035;
+    p.vx   *= 0.97;
+  });
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = p.life;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+// ===== کێشانی خشتەکان =====
+function drawBricks() {
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      let b = bricks[c][r];
+
+      // if/else — تەنها ئەگەر خشتەکە هێشتا مایەوە بیکێشە
+      if (b.status === 1) {
+        let bx = c * (BW + BPAD) + BOFFX;
+        let by = r * (BH + BPAD) + BOFFY;
+        b.x = bx; b.y = by;
+
+        // ئانیمەیشنی کاتی دان (flash)
+        let bright = b.hit > 0 ? 1 : 0;
+        b.hit = Math.max(0, b.hit - 0.15);
+
+        ctx.save();
+        ctx.shadowColor = b.glow;
+        ctx.shadowBlur  = 10 + bright * 20;
+
+        // خشتە — رووکاری داخراو
+        ctx.beginPath();
+        ctx.roundRect(bx, by, BW, BH, 4);
+        ctx.fillStyle = bright > 0.5 ? '#ffffff' : b.color;
+        ctx.fill();
+
+        // هێڵی ڕووناک لە سەرەوە
+        ctx.beginPath();
+        ctx.roundRect(bx + 3, by + 3, BW - 6, 3, 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.fill();
+
+        ctx.restore();
+
+        // خاڵی خشتەکە
+        ctx.save();
+        ctx.font = '600 9px Orbitron, monospace';
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(b.pts, bx + BW/2, by + BH/2);
+        ctx.restore();
+      }
+    }
+  }
+}
+
+// ===== کێشانی تۆپ =====
+function drawBall() {
+  ctx.save();
+  ctx.shadowColor = '#00f5ff';
+  ctx.shadowBlur  = 18;
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+  // گرادیانتی تۆپ
+  let grad = ctx.createRadialGradient(ball.x - 2, ball.y - 2, 1, ball.x, ball.y, ball.radius);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(1, '#00f5ff');
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+}
+
+// ===== کێشانی پادڵ =====
+function drawPaddle() {
+  ctx.save();
+  ctx.shadowColor = '#00f5ff';
+  ctx.shadowBlur  = 16;
+  ctx.beginPath();
+  ctx.roundRect(paddle.x, paddle.y, paddle.width, paddle.height, 5);
+  let grad = ctx.createLinearGradient(paddle.x, 0, paddle.x + paddle.width, 0);
+  grad.addColorStop(0,   '#0077ff');
+  grad.addColorStop(0.5, '#00f5ff');
+  grad.addColorStop(1,   '#0077ff');
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // هێڵی ڕووناک
+  ctx.beginPath();
+  ctx.roundRect(paddle.x + 4, paddle.y + 2, paddle.width - 8, 3, 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  ctx.fill();
+  ctx.restore();
+}
+
+// ===== باکگراوند =====
+function drawBackground() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(4,6,15,0.95)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // گرید بچووک
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,245,255,0.04)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < canvas.width; x += 30) {
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x, canvas.height); ctx.stroke();
+  }
+  for (let y = 0; y < canvas.height; y += 30) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ===== بەریەككەوتن =====
+function collisionDetection() {
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      let b = bricks[c][r];
+
+      // if/else — تەنها خشتەی مایەوە پشکنە
+      if (b.status === 1) {
+        let inX = ball.x > b.x && ball.x < b.x + BW;
+        let inY = ball.y > b.y && ball.y < b.y + BH;
+
+        if (inX && inY) {
+          // گۆڕینی ئاراستەی تۆپ
+          dy = -ball.dy;
+          ball.dy = -ball.dy;
+          b.status = 0;
+          b.hit = 1;
+          score += b.pts * level;   // خاڵ × ئاست
+          spawnParticles(b.x + BW/2, b.y + BH/2, b.color);
+          updateHUD();
+
+          // if/else — پشکنین ئایا هەموو خشتەکان شکان
+          let remaining = 0;
+          for (let cc = 0; cc < COLS; cc++) {
+            for (let rr = 0; rr < ROWS; rr++) {
+              if (bricks[cc][rr].status === 1) { remaining++; }
+            }
+          }
+
+          if (remaining === 0) {
+            // بردن!
+            gameRunning = false;
+            document.getElementById('winScore').textContent = 'خاڵەکان: ' + score;
+            document.getElementById('winScreen').style.display = 'flex';
+          }
+        }
+      }
+    }
+  }
+}
+
+// ===== جوڵانەوەی تۆپ =====
+function moveBall() {
+  // if/else — دیواری چەپ و ڕاست
+  if (ball.x + ball.dx > canvas.width - ball.radius) {
+    ball.dx = -Math.abs(ball.dx);  // بگەڕێوە چەپ
+  } else if (ball.x + ball.dx < ball.radius) {
+    ball.dx = Math.abs(ball.dx);   // بگەڕێوە ڕاست
+  }
+
+  // if/else — دیواری سەرەوە
+  if (ball.y + ball.dy < ball.radius) {
+    ball.dy = Math.abs(ball.dy);   // بگەڕێوە خوارەوە
+  }
+
+  // if/else — دیواری خوارەوە
+  if (ball.y + ball.dy > canvas.height - ball.radius) {
+
+    // if/else — ئایا بەر پادڵ کەوت؟
+    if (ball.x > paddle.x && ball.x < paddle.x + paddle.width) {
+      // بەریەككەوتن بە پادڵ — کەمێک ئاراستە بگۆڕە بەپێی شوێنی دان
+      let hitPos = (ball.x - paddle.x) / paddle.width; // 0 تا 1
+      let angle  = (hitPos - 0.5) * 2.4;               // -1.2 تا +1.2
+      let speed  = Math.sqrt(ball.dx*ball.dx + ball.dy*ball.dy);
+      ball.dx = speed * Math.sin(angle);
+      ball.dy = -speed * Math.cos(angle);
+
+    } else {
+      // دۆڕا — ژیانێک کەم بکە
+      lives--;
+      updateHUD();
+
+      // if/else — ئایا هەموو ژیانەکان تووتن؟
+      if (lives <= 0) {
+        gameRunning = false;
+        document.getElementById('finalScore').textContent = 'خاڵەکانت: ' + score;
+        document.getElementById('loseScreen').style.display = 'flex';
+      } else {
+        // هێشتا ژیانی هەیە — دووبارە دەست بکە
+        resetBall();
+      }
+    }
+  }
+
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+}
+
+// ===== جوڵانەوەی پادڵ =====
+function movePaddle() {
+  paddle.x = mouseX - paddle.width / 2;
+
+  // if/else — بمەوە ناو سنووری کانڤاس
+  if (paddle.x < 0)                              { paddle.x = 0; }
+  else if (paddle.x > canvas.width - paddle.width) { paddle.x = canvas.width - paddle.width; }
+}
+
+// ===== HUD =====
+function updateHUD() {
+  document.getElementById('hudScore').textContent = score;
+  document.getElementById('hudLevel').textContent = level;
+
+  // if/else بۆ نیشاندانی دڵەکان
+  if      (lives >= 3) { document.getElementById('hudLives').textContent = '♥ ♥ ♥'; }
+  else if (lives === 2) { document.getElementById('hudLives').textContent = '♥ ♥ ♡'; }
+  else if (lives === 1) { document.getElementById('hudLives').textContent = '♥ ♡ ♡'; }
+  else                  { document.getElementById('hudLives').textContent = '♡ ♡ ♡'; }
+}
+
+// ===== لووپی سەرەکی =====
+function gameLoop() {
+  if (!gameRunning) return;
+
+  drawBackground();
+  drawBricks();
+  drawParticles();
+  drawBall();
+  drawPaddle();
+
+  movePaddle();
+  moveBall();
+  collisionDetection();
+  updateParticles();
+
+  animId = requestAnimationFrame(gameLoop);
+}
+
+// ===== کۆنترۆڵی یاری =====
+function startGame() {
+  document.getElementById('startScreen').style.display = 'none';
+  score = 0; lives = 3; level = 1;
+  initBricks();
+  resetBall();
+  updateHUD();
+  gameRunning = true;
+  gameLoop();
+}
+
+function resetGame() {
+  document.getElementById('loseScreen').style.display = 'none';
+  cancelAnimationFrame(animId);
+  score = 0; lives = 3; level = 1;
+  initBricks();
+  resetBall();
+  updateHUD();
+  gameRunning = true;
+  gameLoop();
+}
+
+function nextLevel() {
+  document.getElementById('winScreen').style.display = 'none';
+  level++;
+
+  // if/else — ئایا پادڵ بچووکتر بێت لە ئاستی بەرز؟
+  if      (level === 2) { paddle.width = 70; }
+  else if (level === 3) { paddle.width = 60; }
+  else if (level >= 4)  { paddle.width = 50; }
+
+  initBricks();
+  resetBall();
+  updateHUD();
+  gameRunning = true;
+  gameLoop();
+}
+</script>
+</body>
+</html>
